@@ -137,7 +137,14 @@ export const handlers = [
 
     const result = updateCustomerSchema.safeParse(await request.json());
     if (!result.success) {
-      return errorResponse(422, 'VALIDATION_ERROR', 'Revisa los datos del cliente.');
+      return HttpResponse.json<ApiErrorPayload>(
+        {
+          code: 'VALIDATION_ERROR',
+          message: 'Revisa los datos del cliente.',
+          details: z.flattenError(result.error).fieldErrors,
+        },
+        { status: 422 },
+      );
     }
 
     const updatedCustomer = { ...mockDatabase.customers[customerIndex], ...result.data };

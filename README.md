@@ -60,4 +60,4 @@ MSW intercepta las peticiones `/api` durante el desarrollo. La API simulada incl
 
 ## Estado Actual
 
-Fase 5 completada: dashboard principal conectado a la API mock, con metricas, analitica, clientes recientes, filtros y exportacion CSV.
+Fase 6 completada: modulo de clientes con busqueda, filtros, paginacion, detalle navegable, alta y edicion sobre la API mock.

@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Customer } from '@/entities/customer/types';
 import type { Invoice } from '@/entities/invoice/types';
-import type { DashboardSummary, PaginatedResponse } from '@/services/api/types';
+import type { ApiErrorPayload, DashboardSummary, PaginatedResponse } from '@/services/api/types';
 import { resetMockDatabase } from '@/services/mocks/data';
 import { handlers } from '@/services/mocks/handlers';
 
@@ -67,6 +67,19 @@ describe('mock API contracts', () => {
 
     expect(response.status).toBe(201);
     expect(customer).toMatchObject({ name: 'Alex Morgan', status: 'trial' });
+  });
+
+  it('returns PATCH validation details for an invalid email', async () => {
+    const response = await fetch(`${apiOrigin}/api/customers/cus_001`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'invalid' }),
+    });
+    const result = (await response.json()) as ApiErrorPayload;
+
+    expect(response.status).toBe(422);
+    expect(result.code).toBe('VALIDATION_ERROR');
+    expect(result.details?.email).toBeDefined();
   });
 
   it('marks an invoice as paid', async () => {
