@@ -31,7 +31,8 @@ describe('mock API contracts', () => {
       churnRate: 16.7,
       pendingRevenue: 1570,
     });
-    expect(summary.revenue).toHaveLength(6);
+    expect(summary.revenue).toHaveLength(12);
+    expect(summary.revenue.at(-1)?.month).toBe('Jul');
   });
 
   it('filters and paginates customers', async () => {

@@ -40,6 +40,12 @@ function dashboardSummary(): DashboardSummary {
         .reduce((total, invoice) => total + invoice.amount, 0),
     },
     revenue: [
+      { month: 'Ago', revenue: 16800, target: 18000 },
+      { month: 'Sep', revenue: 18200, target: 19000 },
+      { month: 'Oct', revenue: 19600, target: 20500 },
+      { month: 'Nov', revenue: 21100, target: 22000 },
+      { month: 'Dic', revenue: 22900, target: 23500 },
+      { month: 'Ene', revenue: 23800, target: 24000 },
       { month: 'Feb', revenue: 24600, target: 25000 },
       { month: 'Mar', revenue: 27100, target: 27000 },
       { month: 'Abr', revenue: 29400, target: 29000 },
