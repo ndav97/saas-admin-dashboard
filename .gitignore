@@ -1,0 +1,11 @@
+node_modules
+dist
+coverage
+.env
+.env.local
+npm-debug.log*
+vite.log
+vite.err.log
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*

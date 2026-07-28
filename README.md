@@ -1,0 +1,50 @@
+# SaaS Admin Dashboard
+
+Dashboard administrativo para un producto SaaS ficticio. El objetivo del proyecto es demostrar arquitectura frontend limpia, UI profesional, manejo de datos, formularios, tablas, graficas, testing y accesibilidad con React.
+
+## Stack
+
+- React + TypeScript
+- Vite
+- React Router
+- TanStack Query
+- TanStack Table
+- React Hook Form + Zod
+- Zustand
+- Recharts
+- Tailwind CSS
+- MSW
+- Vitest + Testing Library
+- ESLint + Prettier
+
+## Estructura
+
+```txt
+src/
+  app/          Configuracion global, providers y router
+  entities/     Tipos centrales del dominio
+  features/     Modulos funcionales por area del dashboard
+  services/     API client, query client y mocks
+  shared/       UI, layouts, hooks y utilidades reutilizables
+  styles/       Estilos globales y tokens
+  tests/        Configuracion de tests
+```
+
+## Scripts
+
+```bash
+npm run dev
+npm run typecheck
+npm run lint
+npm test -- --run
+npm run build
+npm audit
+```
+
+## Design system
+
+Los componentes base viven en `src/shared/ui` y se consumen desde su archivo `index.ts`. Incluye botones, campos de formulario, tarjetas, badges, avatar, skeleton, control segmentado y encabezado de pagina. Los estilos dependen de tokens semanticos definidos en `src/styles/globals.css` y extendidos en Tailwind.
+
+## Estado Actual
+
+Fase 3 completada: layout principal modular con sidebar, header, navegacion responsive, busqueda global y menus de usuario y notificaciones.
