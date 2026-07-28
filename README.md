@@ -45,6 +45,19 @@ npm audit
 
 Los componentes base viven en `src/shared/ui` y se consumen desde su archivo `index.ts`. Incluye botones, campos de formulario, tarjetas, badges, avatar, skeleton, control segmentado y encabezado de pagina. Los estilos dependen de tokens semanticos definidos en `src/styles/globals.css` y extendidos en Tailwind.
 
+## API mock
+
+MSW intercepta las peticiones `/api` durante el desarrollo. La API simulada incluye resumen del dashboard, clientes con busqueda, filtros y paginacion, suscripciones y facturas. Los endpoints de escritura validan sus entradas y usan un formato de error comun.
+
+| Metodo | Endpoint | Funcion |
+| --- | --- | --- |
+| `GET` | `/api/dashboard` | Metricas y series del dashboard |
+| `GET/POST` | `/api/customers` | Listado y alta de clientes |
+| `GET/PATCH` | `/api/customers/:id` | Detalle y edicion de cliente |
+| `GET` | `/api/subscriptions` | Listado de suscripciones |
+| `GET` | `/api/invoices` | Listado de facturas |
+| `POST` | `/api/invoices/:id/pay` | Marcar factura como pagada |
+
 ## Estado Actual
 
-Fase 3 completada: layout principal modular con sidebar, header, navegacion responsive, busqueda global y menus de usuario y notificaciones.
+Fase 4 completada: API mock tipada con MSW, datos realistas, validacion, respuestas de error y pruebas de contrato.
