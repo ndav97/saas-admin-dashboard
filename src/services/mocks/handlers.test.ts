@@ -2,7 +2,8 @@ import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Customer } from '@/entities/customer/types';
-import type { Invoice } from '@/entities/invoice/types';
+import type { BillingSummary, InvoiceRecord } from '@/entities/invoice/types';
+import type { SubscriptionRecord, SubscriptionSummary } from '@/entities/subscription/types';
 import type { ApiErrorPayload, DashboardSummary, PaginatedResponse } from '@/services/api/types';
 import { resetMockDatabase } from '@/services/mocks/data';
 import { handlers } from '@/services/mocks/handlers';
@@ -86,9 +87,198 @@ describe('mock API contracts', () => {
     const response = await fetch(`${apiOrigin}/api/invoices/inv_1052/pay`, {
       method: 'POST',
     });
-    const invoice = (await response.json()) as Invoice;
+    const record = (await response.json()) as InvoiceRecord;
 
     expect(response.status).toBe(200);
-    expect(invoice.status).toBe('paid');
+    expect(record.invoice.status).toBe('paid');
+  });
+
+  it('returns the subscription status summary', async () => {
+    const response = await fetch(`${apiOrigin}/api/subscriptions/summary`);
+    const summary = (await response.json()) as SubscriptionSummary;
+
+    expect(response.status).toBe(200);
+    expect(summary).toEqual({ active: 8, trialing: 2, paused: 0, canceled: 2 });
+  });
+
+  it('filters, joins, and paginates subscriptions', async () => {
+    const response = await fetch(
+      `${apiOrigin}/api/subscriptions?search=northstar&status=active&plan=enterprise&page=1&pageSize=5`,
+    );
+    const result = (await response.json()) as PaginatedResponse<SubscriptionRecord>;
+
+    expect(response.status).toBe(200);
+    expect(result.meta).toMatchObject({ page: 1, pageSize: 5, total: 1, totalPages: 1 });
+    expect(result.data).toHaveLength(1);
+    expect(result.data[0]).toMatchObject({
+      subscription: { id: 'sub_001', plan: 'enterprise', status: 'active' },
+      customer: { id: 'cus_001', company: 'Northstar' },
+    });
+  });
+
+  it('ignores an invalid subscription status while retaining a valid plan filter', async () => {
+    const response = await fetch(
+      `${apiOrigin}/api/subscriptions?status=invalid&plan=enterprise&page=1&pageSize=5`,
+    );
+    const result = (await response.json()) as PaginatedResponse<SubscriptionRecord>;
+
+    expect(response.status).toBe(200);
+    expect(result.meta).toMatchObject({ page: 1, pageSize: 5, total: 3, totalPages: 1 });
+    expect(result.data.map(({ subscription }) => subscription.id)).toEqual([
+      'sub_001',
+      'sub_005',
+      'sub_010',
+    ]);
+  });
+
+  it('ignores an invalid subscription plan while retaining a valid status filter', async () => {
+    const response = await fetch(
+      `${apiOrigin}/api/subscriptions?status=active&plan=invalid&page=1&pageSize=10`,
+    );
+    const result = (await response.json()) as PaginatedResponse<SubscriptionRecord>;
+
+    expect(response.status).toBe(200);
+    expect(result.meta).toMatchObject({ page: 1, pageSize: 10, total: 8, totalPages: 1 });
+    expect(result.data).toHaveLength(8);
+    expect(result.data.every(({ subscription }) => subscription.status === 'active')).toBe(true);
+  });
+
+  it('returns a subscription joined with its customer', async () => {
+    const response = await fetch(`${apiOrigin}/api/subscriptions/sub_001`);
+    const result = (await response.json()) as SubscriptionRecord;
+
+    expect(response.status).toBe(200);
+    expect(result).toMatchObject({
+      subscription: { id: 'sub_001', customerId: 'cus_001' },
+      customer: { id: 'cus_001', name: 'Olivia Martin' },
+    });
+  });
+
+  it('returns 404 for an unknown subscription', async () => {
+    const response = await fetch(`${apiOrigin}/api/subscriptions/sub_missing`);
+    const result = (await response.json()) as ApiErrorPayload;
+
+    expect(response.status).toBe(404);
+    expect(result.code).toBe('SUBSCRIPTION_NOT_FOUND');
+  });
+
+  it('updates a subscription and synchronizes its customer plan', async () => {
+    const response = await fetch(`${apiOrigin}/api/subscriptions/sub_001`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plan: 'growth', status: 'paused', seats: 25 }),
+    });
+    const updated = (await response.json()) as SubscriptionRecord;
+
+    expect(response.status).toBe(200);
+    expect(updated.subscription).toMatchObject({
+      id: 'sub_001',
+      plan: 'growth',
+      status: 'paused',
+      seats: 25,
+    });
+
+    const customerResponse = await fetch(`${apiOrigin}/api/customers/cus_001`);
+    const customer = (await customerResponse.json()) as Customer;
+    expect(customer.plan).toBe('growth');
+  });
+
+  it('returns 422 when a subscription update has zero seats', async () => {
+    const response = await fetch(`${apiOrigin}/api/subscriptions/sub_001`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plan: 'enterprise', status: 'active', seats: 0 }),
+    });
+    const result = (await response.json()) as ApiErrorPayload;
+
+    expect(response.status).toBe(422);
+    expect(result.code).toBe('VALIDATION_ERROR');
+    expect(result.details?.seats).toBeDefined();
+  });
+
+  it('returns the billing summary', async () => {
+    const response = await fetch(`${apiOrigin}/api/billing/summary`);
+    const summary = (await response.json()) as BillingSummary;
+
+    expect(response.status).toBe(200);
+    expect(summary).toEqual({
+      collected: 8160,
+      outstanding: 1570,
+      overdue: 690,
+      collectionRate: 83.86,
+    });
+  });
+
+  it('filters, joins, and paginates invoices', async () => {
+    const response = await fetch(
+      `${apiOrigin}/api/invoices?search=olivia&status=paid&page=1&pageSize=5`,
+    );
+    const result = (await response.json()) as PaginatedResponse<InvoiceRecord>;
+
+    expect(response.status).toBe(200);
+    expect(result.meta).toMatchObject({ page: 1, pageSize: 5, total: 1, totalPages: 1 });
+    expect(result.data).toHaveLength(1);
+    expect(result.data[0]?.invoice).toMatchObject({ id: 'inv_1048', status: 'paid' });
+    expect(result.data[0]?.customer).toMatchObject({ id: 'cus_001', name: 'Olivia Martin' });
+  });
+
+  it('searches invoices by their full id', async () => {
+    const response = await fetch(
+      `${apiOrigin}/api/invoices?search=inv_1050&page=1&pageSize=10`,
+    );
+    const result = (await response.json()) as PaginatedResponse<InvoiceRecord>;
+
+    expect(response.status).toBe(200);
+    expect(result.data).toHaveLength(1);
+    expect(result.data[0]?.invoice.id).toBe('inv_1050');
+  });
+
+  it('ignores an invalid invoice status', async () => {
+    const response = await fetch(
+      `${apiOrigin}/api/invoices?status=invalid&page=1&pageSize=10`,
+    );
+    const result = (await response.json()) as PaginatedResponse<InvoiceRecord>;
+
+    expect(response.status).toBe(200);
+    expect(result.meta).toMatchObject({ page: 1, pageSize: 10, total: 7, totalPages: 1 });
+    expect(result.data).toHaveLength(7);
+  });
+
+  it('returns an invoice joined with its customer', async () => {
+    const response = await fetch(`${apiOrigin}/api/invoices/inv_1050`);
+    const result = (await response.json()) as InvoiceRecord;
+
+    expect(response.status).toBe(200);
+    expect(result).toMatchObject({
+      invoice: { id: 'inv_1050', customerId: 'cus_004', status: 'pending' },
+      customer: { id: 'cus_004', name: 'Lucas Pereira' },
+    });
+  });
+
+  it('returns 404 for an unknown invoice', async () => {
+    const response = await fetch(`${apiOrigin}/api/invoices/inv_missing`);
+    const result = (await response.json()) as ApiErrorPayload;
+
+    expect(response.status).toBe(404);
+    expect(result.code).toBe('INVOICE_NOT_FOUND');
+  });
+
+  it('marks a pending invoice as paid and rejects a repeated payment', async () => {
+    const paymentResponse = await fetch(`${apiOrigin}/api/invoices/inv_1050/pay`, {
+      method: 'POST',
+    });
+    const record = (await paymentResponse.json()) as InvoiceRecord;
+
+    expect(paymentResponse.status).toBe(200);
+    expect(record.invoice).toMatchObject({ id: 'inv_1050', status: 'paid' });
+    expect(record.customer).toMatchObject({ id: 'cus_004', name: 'Lucas Pereira' });
+
+    const repeatedPaymentResponse = await fetch(`${apiOrigin}/api/invoices/inv_1050/pay`, {
+      method: 'POST',
+    });
+    const error = (await repeatedPaymentResponse.json()) as ApiErrorPayload;
+
+    expect(repeatedPaymentResponse.status).toBe(409);
+    expect(error.code).toBe('INVOICE_ALREADY_PAID');
   });
 });

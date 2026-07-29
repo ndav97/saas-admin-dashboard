@@ -2,9 +2,17 @@ import { http, HttpResponse } from 'msw';
 import { z } from 'zod';
 
 import type { Customer } from '@/entities/customer/types';
+import type { BillingSummary, InvoiceRecord } from '@/entities/invoice/types';
+import type { SubscriptionRecord, SubscriptionSummary } from '@/entities/subscription/types';
+import { readBillingParams } from '@/features/billing/lib/billingParams';
+import { summarizeBilling } from '@/features/billing/lib/billingPresentation';
+import { readSubscriptionParams } from '@/features/subscriptions/lib/subscriptionParams';
+import { summarizeSubscriptions } from '@/features/subscriptions/lib/subscriptionPresentation';
 import { apiEndpoints } from '@/services/api/endpoints';
 import type { ApiErrorPayload, DashboardSummary, PaginatedResponse } from '@/services/api/types';
 import { mockDatabase } from '@/services/mocks/data';
+
+const planPrice = { starter: 190, growth: 690, enterprise: 2490 } as const;
 
 const createCustomerSchema = z.object({
   name: z.string().trim().min(2),
@@ -17,12 +25,17 @@ const updateCustomerSchema = createCustomerSchema
   .partial()
   .extend({ status: z.enum(['active', 'trial', 'canceled']).optional() });
 
+const updateSubscriptionSchema = z.object({
+  plan: z.enum(['starter', 'growth', 'enterprise']),
+  status: z.enum(['active', 'trialing', 'paused', 'canceled']),
+  seats: z.number().int().min(1).max(500),
+});
+
 function errorResponse(status: number, code: string, message: string) {
   return HttpResponse.json<ApiErrorPayload>({ code, message }, { status });
 }
 
 function dashboardSummary(): DashboardSummary {
-  const planPrice = { starter: 190, growth: 690, enterprise: 2490 } as const;
   const activeCustomers = mockDatabase.customers.filter((customer) => customer.status === 'active');
   const canceledCustomers = mockDatabase.customers.filter(
     (customer) => customer.status === 'canceled',
@@ -30,7 +43,9 @@ function dashboardSummary(): DashboardSummary {
 
   return {
     metrics: {
-      mrr: activeCustomers.reduce((total, customer) => total + planPrice[customer.plan], 0),
+      mrr: mockDatabase.subscriptions
+        .filter((subscription) => subscription.status === 'active')
+        .reduce((total, subscription) => total + planPrice[subscription.plan], 0),
       activeCustomers: activeCustomers.length,
       churnRate: Number(
         ((canceledCustomers.length / mockDatabase.customers.length) * 100).toFixed(1),
@@ -59,6 +74,24 @@ function dashboardSummary(): DashboardSummary {
       customers: mockDatabase.customers.filter((customer) => customer.plan === plan).length,
     })),
   };
+}
+
+function subscriptionRecord(subscriptionId: string): SubscriptionRecord | undefined {
+  const subscription = mockDatabase.subscriptions.find((item) => item.id === subscriptionId);
+  const customer = subscription
+    ? mockDatabase.customers.find((item) => item.id === subscription.customerId)
+    : undefined;
+
+  return subscription && customer ? { subscription, customer } : undefined;
+}
+
+function invoiceRecord(invoiceId: string): InvoiceRecord | undefined {
+  const invoice = mockDatabase.invoices.find((item) => item.id === invoiceId);
+  const customer = invoice
+    ? mockDatabase.customers.find((item) => item.id === invoice.customerId)
+    : undefined;
+
+  return invoice && customer ? { invoice, customer } : undefined;
 }
 
 export const handlers = [
@@ -152,17 +185,128 @@ export const handlers = [
     return HttpResponse.json(updatedCustomer);
   }),
 
-  http.get(apiEndpoints.subscriptions, () => HttpResponse.json(mockDatabase.subscriptions)),
+  http.get(apiEndpoints.subscriptionSummary, () => {
+    const summary: SubscriptionSummary = summarizeSubscriptions(
+      mockDatabase.subscriptions.map((subscription) => subscription.status),
+    );
+    return HttpResponse.json(summary);
+  }),
 
-  http.get(apiEndpoints.invoices, () => HttpResponse.json(mockDatabase.invoices)),
+  http.get(apiEndpoints.subscriptions, ({ request }) => {
+    const { search: rawSearch, status, plan, page, pageSize } = readSubscriptionParams(
+      new URL(request.url).searchParams,
+    );
+    const search = rawSearch.trim().toLowerCase();
+    const records = mockDatabase.subscriptions.flatMap((subscription) => {
+      const customer = mockDatabase.customers.find((item) => item.id === subscription.customerId);
+      if (!customer) return [];
 
-  http.post(`${apiEndpoints.invoices}/:invoiceId/pay`, ({ params }) => {
-    const invoice = mockDatabase.invoices.find((item) => item.id === params.invoiceId);
-    if (!invoice) {
-      return errorResponse(404, 'INVOICE_NOT_FOUND', 'La factura solicitada no existe.');
+      const matchesSearch =
+        !search ||
+        [customer.name, customer.email, customer.company].some((value) =>
+          value.toLowerCase().includes(search),
+        );
+      const matchesStatus = !status || subscription.status === status;
+      const matchesPlan = !plan || subscription.plan === plan;
+
+      return matchesSearch && matchesStatus && matchesPlan ? [{ subscription, customer }] : [];
+    });
+    const start = (page - 1) * pageSize;
+
+    return HttpResponse.json<PaginatedResponse<SubscriptionRecord>>({
+      data: records.slice(start, start + pageSize),
+      meta: {
+        page,
+        pageSize,
+        total: records.length,
+        totalPages: Math.ceil(records.length / pageSize),
+      },
+    });
+  }),
+
+  http.get(`${apiEndpoints.subscriptions}/:subscriptionId`, ({ params }) => {
+    const record = subscriptionRecord(String(params.subscriptionId));
+    return record
+      ? HttpResponse.json(record)
+      : errorResponse(404, 'SUBSCRIPTION_NOT_FOUND', 'La suscripcion solicitada no existe.');
+  }),
+
+  http.patch(`${apiEndpoints.subscriptions}/:subscriptionId`, async ({ params, request }) => {
+    const record = subscriptionRecord(String(params.subscriptionId));
+    if (!record) {
+      return errorResponse(404, 'SUBSCRIPTION_NOT_FOUND', 'La suscripcion solicitada no existe.');
     }
 
-    invoice.status = 'paid';
-    return HttpResponse.json(invoice);
+    const result = updateSubscriptionSchema.safeParse(await request.json());
+    if (!result.success) {
+      return HttpResponse.json<ApiErrorPayload>(
+        {
+          code: 'VALIDATION_ERROR',
+          message: 'Revisa los datos de la suscripcion.',
+          details: z.flattenError(result.error).fieldErrors,
+        },
+        { status: 422 },
+      );
+    }
+
+    Object.assign(record.subscription, result.data);
+    record.customer.plan = result.data.plan;
+    return HttpResponse.json(record);
+  }),
+
+  http.get(apiEndpoints.billingSummary, () => {
+    const summary: BillingSummary = summarizeBilling(mockDatabase.invoices);
+    return HttpResponse.json(summary);
+  }),
+
+  http.get(apiEndpoints.invoices, ({ request }) => {
+    const { search: rawSearch, status, page, pageSize } = readBillingParams(
+      new URL(request.url).searchParams,
+    );
+    const search = rawSearch.trim().toLowerCase();
+    const records = mockDatabase.invoices.flatMap((invoice) => {
+      const customer = mockDatabase.customers.find((item) => item.id === invoice.customerId);
+      if (!customer) return [];
+
+      const matchesSearch =
+        !search ||
+        [invoice.id, customer.name, customer.email, customer.company].some((value) =>
+          value.toLowerCase().includes(search),
+        );
+      const matchesStatus = !status || invoice.status === status;
+
+      return matchesSearch && matchesStatus ? [{ invoice, customer }] : [];
+    });
+    const start = (page - 1) * pageSize;
+
+    return HttpResponse.json<PaginatedResponse<InvoiceRecord>>({
+      data: records.slice(start, start + pageSize),
+      meta: {
+        page,
+        pageSize,
+        total: records.length,
+        totalPages: Math.ceil(records.length / pageSize),
+      },
+    });
+  }),
+
+  http.get(`${apiEndpoints.invoices}/:invoiceId`, ({ params }) => {
+    const record = invoiceRecord(String(params.invoiceId));
+    return record
+      ? HttpResponse.json(record)
+      : errorResponse(404, 'INVOICE_NOT_FOUND', 'La factura solicitada no existe.');
+  }),
+
+  http.post(`${apiEndpoints.invoices}/:invoiceId/pay`, ({ params }) => {
+    const record = invoiceRecord(String(params.invoiceId));
+    if (!record) {
+      return errorResponse(404, 'INVOICE_NOT_FOUND', 'La factura solicitada no existe.');
+    }
+    if (record.invoice.status === 'paid') {
+      return errorResponse(409, 'INVOICE_ALREADY_PAID', 'La factura ya fue pagada.');
+    }
+
+    record.invoice.status = 'paid';
+    return HttpResponse.json(record);
   }),
 ];

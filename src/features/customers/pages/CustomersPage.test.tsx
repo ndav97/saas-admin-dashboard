@@ -221,4 +221,17 @@ describe('CustomersPage', () => {
     expect(within(dialog).getByText('Cliente creado correctamente.')).toBeInTheDocument();
     expect((await screen.findAllByText('Alex Morgan')).length).toBeGreaterThan(0);
   });
+
+  it('shows a plan changed through the related subscription', async () => {
+    await fetch('/api/subscriptions/sub_001', {
+      body: JSON.stringify({ plan: 'starter', status: 'active', seats: 5 }),
+      headers: { 'Content-Type': 'application/json' },
+      method: 'PATCH',
+    });
+
+    renderCustomers('/app/customers?search=northstar');
+
+    await screen.findAllByText('Olivia Martin');
+    expect(screen.getAllByText('Starter').length).toBeGreaterThan(0);
+  });
 });

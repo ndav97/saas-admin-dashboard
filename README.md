@@ -54,10 +54,14 @@ MSW intercepta las peticiones `/api` durante el desarrollo. La API simulada incl
 | `GET` | `/api/dashboard` | Metricas y series del dashboard |
 | `GET/POST` | `/api/customers` | Listado y alta de clientes |
 | `GET/PATCH` | `/api/customers/:id` | Detalle y edicion de cliente |
-| `GET` | `/api/subscriptions` | Listado de suscripciones |
-| `GET` | `/api/invoices` | Listado de facturas |
-| `POST` | `/api/invoices/:id/pay` | Marcar factura como pagada |
+| `GET` | `/api/subscriptions/summary` | Totales de suscripciones por estado |
+| `GET` | `/api/subscriptions` | Busqueda, filtros y paginacion de suscripciones |
+| `GET/PATCH` | `/api/subscriptions/:id` | Detalle y edicion de suscripcion |
+| `GET` | `/api/billing/summary` | Metricas financieras de facturacion |
+| `GET` | `/api/invoices` | Busqueda, filtros y paginacion de facturas |
+| `GET` | `/api/invoices/:id` | Detalle de factura y cliente relacionado |
+| `POST` | `/api/invoices/:id/pay` | Registro simulado de pago |
 
 ## Estado Actual
 
-Fase 6 completada: modulo de clientes con busqueda, filtros, paginacion, detalle navegable, alta y edicion sobre la API mock.
+Fase 7 completada: modulos de suscripciones y facturacion con estado restaurable desde URL, listados responsive, detalle navegable, edicion de suscripciones, pagos simulados y sincronizacion con clientes y dashboard.

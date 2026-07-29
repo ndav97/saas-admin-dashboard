@@ -2,11 +2,9 @@ import { createBrowserRouter, Navigate } from 'react-router';
 
 import { AppLayout } from '@/shared/components/layouts/AppLayout';
 import { AuthLayout } from '@/shared/components/layouts/AuthLayout';
-import { BillingPage } from '@/features/billing/pages/BillingPage';
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
 import { ReportsPage } from '@/features/reports/pages/ReportsPage';
 import { SettingsPage } from '@/features/settings/pages/SettingsPage';
-import { SubscriptionsPage } from '@/features/subscriptions/pages/SubscriptionsPage';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { NotFoundPage } from '@/shared/components/feedback/NotFoundPage';
 
@@ -14,6 +12,18 @@ async function loadCustomersRoute() {
   const { CustomersPage } = await import('@/features/customers/pages/CustomersPage');
 
   return { Component: CustomersPage };
+}
+
+async function loadSubscriptionsRoute() {
+  const { SubscriptionsPage } = await import('@/features/subscriptions/pages/SubscriptionsPage');
+
+  return { Component: SubscriptionsPage };
+}
+
+async function loadBillingRoute() {
+  const { BillingPage } = await import('@/features/billing/pages/BillingPage');
+
+  return { Component: BillingPage };
 }
 
 export const router = createBrowserRouter([
@@ -34,8 +44,10 @@ export const router = createBrowserRouter([
       { path: 'dashboard', element: <DashboardPage /> },
       { path: 'customers', lazy: loadCustomersRoute },
       { path: 'customers/:customerId', lazy: loadCustomersRoute },
-      { path: 'subscriptions', element: <SubscriptionsPage /> },
-      { path: 'billing', element: <BillingPage /> },
+      { path: 'subscriptions', lazy: loadSubscriptionsRoute },
+      { path: 'subscriptions/:subscriptionId', lazy: loadSubscriptionsRoute },
+      { path: 'billing', lazy: loadBillingRoute },
+      { path: 'billing/:invoiceId', lazy: loadBillingRoute },
       { path: 'reports', element: <ReportsPage /> },
       { path: 'settings', element: <SettingsPage /> },
     ],

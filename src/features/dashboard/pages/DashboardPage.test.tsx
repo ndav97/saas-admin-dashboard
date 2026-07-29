@@ -6,13 +6,17 @@ import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { handlers } from '@/services/mocks/handlers';
+import { resetMockDatabase } from '@/services/mocks/data';
 
 import { DashboardPage } from './DashboardPage';
 
 const server = setupServer(...handlers);
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+  server.resetHandlers();
+  resetMockDatabase();
+});
 afterAll(() => server.close());
 
 function renderDashboard() {
@@ -133,5 +137,19 @@ describe('DashboardPage', () => {
     else Reflect.deleteProperty(URL, 'createObjectURL');
     if (revokeUrlDescriptor) Object.defineProperty(URL, 'revokeObjectURL', revokeUrlDescriptor);
     else Reflect.deleteProperty(URL, 'revokeObjectURL');
+  });
+
+  it('reflects paused subscriptions and paid invoices in business metrics', async () => {
+    await fetch('/api/subscriptions/sub_001', {
+      body: JSON.stringify({ plan: 'enterprise', status: 'paused', seats: 50 }),
+      headers: { 'Content-Type': 'application/json' },
+      method: 'PATCH',
+    });
+    await fetch('/api/invoices/inv_1052/pay', { method: 'POST' });
+
+    renderDashboard();
+
+    expect(await screen.findByText(/7[.,]430/)).toBeInTheDocument();
+    expect(screen.getByText(/880/)).toBeInTheDocument();
   });
 });
