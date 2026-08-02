@@ -3,9 +3,14 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Customer } from '@/entities/customer/types';
 import type { BillingSummary, InvoiceRecord } from '@/entities/invoice/types';
+import type { ReportsSummary } from '@/entities/report/types';
 import type { SubscriptionRecord, SubscriptionSummary } from '@/entities/subscription/types';
 import type { ApiErrorPayload, DashboardSummary, PaginatedResponse } from '@/services/api/types';
-import { resetMockDatabase } from '@/services/mocks/data';
+import {
+  mockDatabase,
+  reportHistoryFixtures,
+  resetMockDatabase,
+} from '@/services/mocks/data';
 import { handlers } from '@/services/mocks/handlers';
 
 const server = setupServer(...handlers);
@@ -34,6 +39,82 @@ describe('mock API contracts', () => {
     });
     expect(summary.revenue).toHaveLength(12);
     expect(summary.revenue.at(-1)?.month).toBe('Jul');
+  });
+
+  it('returns a filtered reports summary', async () => {
+    const response = await fetch(`${apiOrigin}/api/reports?period=3m&plan=growth`);
+    const report = (await response.json()) as ReportsSummary;
+
+    expect(response.status).toBe(200);
+    expect(report.filters).toEqual({ period: '3m', plan: 'growth' });
+    expect(report.trend).toHaveLength(3);
+    expect(report.planPerformance.map((row) => row.plan)).toEqual(['growth']);
+  });
+
+  it.each([
+    ['6m', ['2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07']],
+    [
+      '12m',
+      [
+        '2025-08',
+        '2025-09',
+        '2025-10',
+        '2025-11',
+        '2025-12',
+        '2026-01',
+        '2026-02',
+        '2026-03',
+        '2026-04',
+        '2026-05',
+        '2026-06',
+        '2026-07',
+      ],
+    ],
+  ])('returns the exact %s report history slice', async (period, expectedMonths) => {
+    const response = await fetch(`${apiOrigin}/api/reports?period=${period}`);
+    const report = (await response.json()) as ReportsSummary;
+
+    expect(response.status).toBe(200);
+    expect(report.trend.map((point) => point.month)).toEqual(expectedMonths);
+  });
+
+  it('recalculates report plan performance from the current subscription state', async () => {
+    const growthSubscription = mockDatabase.subscriptions.find(
+      (subscription) =>
+        subscription.plan === 'growth' && subscription.status === 'active',
+    );
+    if (!growthSubscription)
+      throw new Error('Expected an active growth subscription fixture.');
+    growthSubscription.status = 'paused';
+
+    const response = await fetch(`${apiOrigin}/api/reports?plan=growth`);
+    const report = (await response.json()) as ReportsSummary;
+
+    expect(response.status).toBe(200);
+    expect(report.planPerformance).toEqual([
+      expect.objectContaining({ plan: 'growth', activeSubscriptions: 2, mrr: 1380 }),
+    ]);
+  });
+
+  it('normalizes invalid report filters', async () => {
+    const response = await fetch(`${apiOrigin}/api/reports?period=bad&plan=bad`);
+    const report = (await response.json()) as ReportsSummary;
+
+    expect(response.status).toBe(200);
+    expect(report.filters).toEqual({ period: '6m' });
+  });
+
+  it('keeps report history immutable across requests', async () => {
+    const julyGrowth = reportHistoryFixtures.at(-1)?.plans.growth;
+    if (!julyGrowth) throw new Error('Expected a July growth history fixture.');
+
+    expect(Reflect.set(julyGrowth, 'revenue', 0)).toBe(false);
+
+    const response = await fetch(`${apiOrigin}/api/reports?period=3m&plan=growth`);
+    const report = (await response.json()) as ReportsSummary;
+
+    expect(response.status).toBe(200);
+    expect(report.trend.at(-1)?.revenue).toBe(13800);
   });
 
   it('filters and paginates customers', async () => {

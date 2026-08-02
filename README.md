@@ -52,6 +52,7 @@ MSW intercepta las peticiones `/api` durante el desarrollo. La API simulada incl
 | Metodo | Endpoint | Funcion |
 | --- | --- | --- |
 | `GET` | `/api/dashboard` | Metricas y series del dashboard |
+| `GET` | `/api/reports` | Resumen agregado por periodo (`period=3m|6m|12m`) y plan opcional (`plan=starter|growth|enterprise`) |
 | `GET/POST` | `/api/customers` | Listado y alta de clientes |
 | `GET/PATCH` | `/api/customers/:id` | Detalle y edicion de cliente |
 | `GET` | `/api/subscriptions/summary` | Totales de suscripciones por estado |
@@ -64,4 +65,4 @@ MSW intercepta las peticiones `/api` durante el desarrollo. La API simulada incl
 
 ## Estado Actual
 
-Fase 7 completada: modulos de suscripciones y facturacion con estado restaurable desde URL, listados responsive, detalle navegable, edicion de suscripciones, pagos simulados y sincronizacion con clientes y dashboard.
+Fase 8 completada: modulo de reportes con periodos, segmentacion por plan, metricas, series, rendimiento actual y exportacion CSV.

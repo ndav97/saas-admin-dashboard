@@ -53,6 +53,7 @@ function useSubscriptionMutationInvalidation() {
     void queryClient.invalidateQueries({ queryKey: subscriptionKeys.lists() });
     void queryClient.invalidateQueries({ queryKey: ['customers', 'list'] });
     void queryClient.invalidateQueries({ queryKey: ['dashboard', 'summary'] });
+    void queryClient.invalidateQueries({ queryKey: ['reports'] });
   };
 }
 

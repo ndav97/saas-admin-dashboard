@@ -6,11 +6,13 @@ import type { BillingSummary, InvoiceRecord } from '@/entities/invoice/types';
 import type { SubscriptionRecord, SubscriptionSummary } from '@/entities/subscription/types';
 import { readBillingParams } from '@/features/billing/lib/billingParams';
 import { summarizeBilling } from '@/features/billing/lib/billingPresentation';
+import { buildReportsSummary } from '@/features/reports/lib/reportAnalytics';
+import { readReportParams } from '@/features/reports/lib/reportParams';
 import { readSubscriptionParams } from '@/features/subscriptions/lib/subscriptionParams';
 import { summarizeSubscriptions } from '@/features/subscriptions/lib/subscriptionPresentation';
 import { apiEndpoints } from '@/services/api/endpoints';
 import type { ApiErrorPayload, DashboardSummary, PaginatedResponse } from '@/services/api/types';
-import { mockDatabase } from '@/services/mocks/data';
+import { mockDatabase, reportHistoryFixtures } from '@/services/mocks/data';
 
 const planPrice = { starter: 190, growth: 690, enterprise: 2490 } as const;
 
@@ -98,6 +100,20 @@ export const handlers = [
   http.get(apiEndpoints.health, () => HttpResponse.json({ status: 'ok' })),
 
   http.get(apiEndpoints.dashboard, () => HttpResponse.json(dashboardSummary())),
+
+  http.get(apiEndpoints.reports, ({ request }) => {
+    const filters = readReportParams(new URL(request.url).searchParams);
+
+    return HttpResponse.json(
+      buildReportsSummary(
+        reportHistoryFixtures,
+        mockDatabase.customers,
+        mockDatabase.subscriptions,
+        filters,
+        '2026-08-01T12:00:00.000Z',
+      ),
+    );
+  }),
 
   http.get(apiEndpoints.customers, ({ request }) => {
     const url = new URL(request.url);

@@ -43,6 +43,7 @@ function useCustomerMutationInvalidation() {
     queryClient.setQueryData(customerKeys.detail(customerId), customer);
     void queryClient.invalidateQueries({ queryKey: customerKeys.lists() });
     void queryClient.invalidateQueries({ queryKey: ['dashboard', 'summary'] });
+    void queryClient.invalidateQueries({ queryKey: ['reports'] });
   };
 }
 

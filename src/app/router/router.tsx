@@ -3,7 +3,6 @@ import { createBrowserRouter, Navigate } from 'react-router';
 import { AppLayout } from '@/shared/components/layouts/AppLayout';
 import { AuthLayout } from '@/shared/components/layouts/AuthLayout';
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
-import { ReportsPage } from '@/features/reports/pages/ReportsPage';
 import { SettingsPage } from '@/features/settings/pages/SettingsPage';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { NotFoundPage } from '@/shared/components/feedback/NotFoundPage';
@@ -15,7 +14,8 @@ async function loadCustomersRoute() {
 }
 
 async function loadSubscriptionsRoute() {
-  const { SubscriptionsPage } = await import('@/features/subscriptions/pages/SubscriptionsPage');
+  const { SubscriptionsPage } =
+    await import('@/features/subscriptions/pages/SubscriptionsPage');
 
   return { Component: SubscriptionsPage };
 }
@@ -24,6 +24,12 @@ async function loadBillingRoute() {
   const { BillingPage } = await import('@/features/billing/pages/BillingPage');
 
   return { Component: BillingPage };
+}
+
+async function loadReportsRoute() {
+  const { ReportsPage } = await import('@/features/reports/pages/ReportsPage');
+
+  return { Component: ReportsPage };
 }
 
 export const router = createBrowserRouter([
@@ -48,7 +54,7 @@ export const router = createBrowserRouter([
       { path: 'subscriptions/:subscriptionId', lazy: loadSubscriptionsRoute },
       { path: 'billing', lazy: loadBillingRoute },
       { path: 'billing/:invoiceId', lazy: loadBillingRoute },
-      { path: 'reports', element: <ReportsPage /> },
+      { path: 'reports', lazy: loadReportsRoute },
       { path: 'settings', element: <SettingsPage /> },
     ],
   },

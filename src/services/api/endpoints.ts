@@ -1,6 +1,7 @@
 export const apiEndpoints = {
   health: '/api/health',
   dashboard: '/api/dashboard',
+  reports: '/api/reports',
   customers: '/api/customers',
   customer: (customerId: string) => `/api/customers/${customerId}`,
   subscriptions: '/api/subscriptions',
