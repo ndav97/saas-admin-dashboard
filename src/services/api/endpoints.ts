@@ -11,4 +11,7 @@ export const apiEndpoints = {
   invoices: '/api/invoices',
   invoice: (id: string) => `/api/invoices/${id}`,
   markInvoicePaid: (invoiceId: string) => `/api/invoices/${invoiceId}/pay`,
+  settings: '/api/settings',
+  settingsProfile: '/api/settings/profile',
+  settingsPreferences: '/api/settings/preferences',
 } as const;

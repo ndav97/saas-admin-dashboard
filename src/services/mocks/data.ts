@@ -2,6 +2,7 @@ import type { Customer } from '@/entities/customer/types';
 import type { Invoice } from '@/entities/invoice/types';
 import type { ReportHistoryPoint } from '@/entities/report/types';
 import type { Subscription } from '@/entities/subscription/types';
+import type { UserSettings } from '@/entities/user/types';
 
 type DeepReadonly<T> = T extends readonly (infer Item)[]
   ? readonly DeepReadonly<Item>[]
@@ -56,6 +57,26 @@ const invoiceFixtures: Invoice[] = [
   { id: 'inv_1053', customerId: 'cus_009', amount: 190, currency: 'USD', status: 'pending', issuedAt: '2026-07-15T00:00:00.000Z', dueAt: '2026-07-30T00:00:00.000Z' },
   { id: 'inv_1054', customerId: 'cus_010', amount: 2490, currency: 'USD', status: 'paid', issuedAt: '2026-07-17T00:00:00.000Z', dueAt: '2026-07-31T00:00:00.000Z' },
 ];
+
+const settingsFixture: UserSettings = {
+  profile: {
+    id: 'usr_001',
+    name: 'Natalia Silva',
+    email: 'natalia@nimbus.app',
+    jobTitle: 'Head of Operations',
+    role: 'admin',
+  },
+  preferences: {
+    timezone: 'America/Lima',
+    dateFormat: 'dd/mm/yyyy',
+    weekStart: 'monday',
+    density: 'comfortable',
+    emailDigest: true,
+    billingAlerts: true,
+    productUpdates: false,
+  },
+  updatedAt: '2026-08-08T12:00:00.000Z',
+};
 
 export const reportHistoryFixtures = deepFreeze<ReportHistoryPoint[]>([
   {
@@ -388,10 +409,12 @@ export const mockDatabase = {
   customers: structuredClone(customerFixtures),
   subscriptions: structuredClone(subscriptionFixtures),
   invoices: structuredClone(invoiceFixtures),
+  settings: structuredClone(settingsFixture),
 };
 
 export function resetMockDatabase() {
   mockDatabase.customers = structuredClone(customerFixtures);
   mockDatabase.subscriptions = structuredClone(subscriptionFixtures);
   mockDatabase.invoices = structuredClone(invoiceFixtures);
+  mockDatabase.settings = structuredClone(settingsFixture);
 }

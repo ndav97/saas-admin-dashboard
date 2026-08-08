@@ -52,6 +52,9 @@ MSW intercepta las peticiones `/api` durante el desarrollo. La API simulada incl
 | Metodo | Endpoint | Funcion |
 | --- | --- | --- |
 | `GET` | `/api/dashboard` | Metricas y series del dashboard |
+| `GET` | `/api/settings` | Perfil y preferencias actuales |
+| `PATCH` | `/api/settings/profile` | Actualizacion del perfil editable |
+| `PATCH` | `/api/settings/preferences` | Reemplazo de preferencias de trabajo |
 | `GET` | `/api/reports` | Resumen agregado por periodo (`period=3m|6m|12m`) y plan opcional (`plan=starter|growth|enterprise`) |
 | `GET/POST` | `/api/customers` | Listado y alta de clientes |
 | `GET/PATCH` | `/api/customers/:id` | Detalle y edicion de cliente |
@@ -65,4 +68,4 @@ MSW intercepta las peticiones `/api` durante el desarrollo. La API simulada incl
 
 ## Estado Actual
 
-Fase 8 completada: modulo de reportes con periodos, segmentacion por plan, metricas, series, rendimiento actual y exportacion CSV.
+Fase 9 completada: modulo de Settings con Perfil editable, Tema persistente (claro, oscuro o sistema) y Preferencias de trabajo respaldadas por la API mock.

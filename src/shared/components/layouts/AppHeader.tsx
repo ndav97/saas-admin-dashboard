@@ -2,14 +2,39 @@ import { Bell, LogOut, Menu, Search, Settings, UserRound } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 
+import type { UserRole } from '@/entities/user/types';
+import { useSettings } from '@/features/settings/hooks/useSettings';
 import { Avatar, Badge, Button, Input } from '@/shared/ui';
 
 type AppHeaderProps = {
   onOpenNavigation: () => void;
 };
 
+const fallbackProfile = {
+  name: 'Natalia Silva',
+  role: 'admin' as const,
+};
+
+const roleLabels: Record<UserRole, string> = {
+  admin: 'Administradora',
+  manager: 'Manager',
+  viewer: 'Visualizadora',
+};
+
+function getInitials(name: string) {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0] ?? '')
+    .join('');
+}
+
 export function AppHeader({ onOpenNavigation }: AppHeaderProps) {
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const settingsQuery = useSettings();
+  const profile = settingsQuery.data?.profile ?? fallbackProfile;
+  const roleLabel = roleLabels[profile.role];
 
   useEffect(() => {
     function focusSearch(event: KeyboardEvent) {
@@ -91,16 +116,20 @@ export function AppHeader({ onOpenNavigation }: AppHeaderProps) {
 
         <details className="group relative">
           <summary className="flex h-11 cursor-pointer list-none items-center gap-2 rounded-md px-1.5 outline-none transition hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-primary/35 md:gap-3 md:px-2 [&::-webkit-details-marker]:hidden">
-            <Avatar alt="Natalia Silva" fallback="NS" size="sm" />
-            <span className="hidden min-w-0 text-left sm:block">
-              <span className="block text-sm font-medium leading-4">Natalia Silva</span>
-              <span className="block text-xs leading-4 text-muted-foreground">Administradora</span>
+            <Avatar alt={profile.name} fallback={getInitials(profile.name)} size="sm" />
+            <span className="hidden w-36 min-w-0 text-left sm:block">
+              <span className="block truncate text-sm font-medium leading-4">
+                {profile.name}
+              </span>
+              <span className="block truncate text-xs leading-4 text-muted-foreground">
+                {roleLabel}
+              </span>
             </span>
           </summary>
           <div className="absolute right-0 top-12 w-52 rounded-md border border-border bg-card p-1.5 shadow-lg">
             <div className="border-b border-border px-2 py-2 sm:hidden">
-              <p className="text-sm font-medium">Natalia Silva</p>
-              <p className="text-xs text-muted-foreground">Administradora</p>
+              <p className="truncate text-sm font-medium">{profile.name}</p>
+              <p className="truncate text-xs text-muted-foreground">{roleLabel}</p>
             </div>
             <Link
               className="flex h-9 items-center gap-2 rounded px-2 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary/30"

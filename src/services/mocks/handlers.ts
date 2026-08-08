@@ -4,10 +4,15 @@ import { z } from 'zod';
 import type { Customer } from '@/entities/customer/types';
 import type { BillingSummary, InvoiceRecord } from '@/entities/invoice/types';
 import type { SubscriptionRecord, SubscriptionSummary } from '@/entities/subscription/types';
+import type { UserSettings } from '@/entities/user/types';
 import { readBillingParams } from '@/features/billing/lib/billingParams';
 import { summarizeBilling } from '@/features/billing/lib/billingPresentation';
 import { buildReportsSummary } from '@/features/reports/lib/reportAnalytics';
 import { readReportParams } from '@/features/reports/lib/reportParams';
+import {
+  updateUserProfileSchema,
+  userPreferencesSchema,
+} from '@/features/settings/lib/settingsSchemas';
 import { readSubscriptionParams } from '@/features/subscriptions/lib/subscriptionParams';
 import { summarizeSubscriptions } from '@/features/subscriptions/lib/subscriptionPresentation';
 import { apiEndpoints } from '@/services/api/endpoints';
@@ -33,8 +38,28 @@ const updateSubscriptionSchema = z.object({
   seats: z.number().int().min(1).max(500),
 });
 
-function errorResponse(status: number, code: string, message: string) {
-  return HttpResponse.json<ApiErrorPayload>({ code, message }, { status });
+function errorResponse(
+  status: number,
+  code: string,
+  message: string,
+  details?: Record<string, string[]>,
+) {
+  return HttpResponse.json<ApiErrorPayload>(
+    { code, message, ...(details ? { details } : {}) },
+    { status },
+  );
+}
+
+function settingsSnapshot(): UserSettings {
+  return structuredClone(mockDatabase.settings);
+}
+
+async function requestJsonOrUndefined(request: Request): Promise<unknown> {
+  try {
+    return await request.json();
+  } catch {
+    return undefined;
+  }
 }
 
 function dashboardSummary(): DashboardSummary {
@@ -100,6 +125,46 @@ export const handlers = [
   http.get(apiEndpoints.health, () => HttpResponse.json({ status: 'ok' })),
 
   http.get(apiEndpoints.dashboard, () => HttpResponse.json(dashboardSummary())),
+
+  http.get(apiEndpoints.settings, () => HttpResponse.json(settingsSnapshot())),
+
+  http.patch(apiEndpoints.settingsProfile, async ({ request }) => {
+    const result = updateUserProfileSchema.safeParse(await requestJsonOrUndefined(request));
+    if (!result.success) {
+      return errorResponse(
+        422,
+        'VALIDATION_ERROR',
+        'Revisa los datos del perfil.',
+        z.flattenError(result.error).fieldErrors,
+      );
+    }
+
+    mockDatabase.settings = {
+      ...mockDatabase.settings,
+      profile: { ...mockDatabase.settings.profile, ...result.data },
+      updatedAt: new Date().toISOString(),
+    };
+    return HttpResponse.json(settingsSnapshot());
+  }),
+
+  http.patch(apiEndpoints.settingsPreferences, async ({ request }) => {
+    const result = userPreferencesSchema.safeParse(await requestJsonOrUndefined(request));
+    if (!result.success) {
+      return errorResponse(
+        422,
+        'VALIDATION_ERROR',
+        'Revisa las preferencias.',
+        z.flattenError(result.error).fieldErrors,
+      );
+    }
+
+    mockDatabase.settings = {
+      ...mockDatabase.settings,
+      preferences: result.data,
+      updatedAt: new Date().toISOString(),
+    };
+    return HttpResponse.json(settingsSnapshot());
+  }),
 
   http.get(apiEndpoints.reports, ({ request }) => {
     const filters = readReportParams(new URL(request.url).searchParams);

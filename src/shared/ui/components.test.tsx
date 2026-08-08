@@ -4,8 +4,10 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { Button } from './Button';
+import { Field } from './Field';
 import { Input } from './Input';
 import { SegmentedControl } from './SegmentedControl';
+import { Switch } from './Switch';
 
 describe('design system primitives', () => {
   it('preserves native button behavior', async () => {
@@ -25,6 +27,29 @@ describe('design system primitives', () => {
       'aria-invalid',
       'true',
     );
+  });
+
+  it('keeps field descriptions and associates announced errors', () => {
+    render(
+      <Field
+        description="Usaremos este correo para notificaciones."
+        error="El correo ya esta registrado."
+        htmlFor="account-email"
+        label="Correo"
+      >
+        <Input id="account-email" invalid />
+      </Field>,
+    );
+
+    const control = screen.getByRole('textbox', { name: 'Correo' });
+    const description = screen.getByText('Usaremos este correo para notificaciones.');
+    const error = screen.getByText('El correo ya esta registrado.');
+
+    expect(description).toHaveAttribute('id', 'account-email-description');
+    expect(error).toHaveAttribute('id', 'account-email-error');
+    expect(error).toHaveAttribute('aria-live', 'polite');
+    expect(control).toHaveAttribute('aria-describedby', description.id);
+    expect(control).toHaveAttribute('aria-errormessage', error.id);
   });
 
   it('updates the selected segment', async () => {
@@ -53,5 +78,35 @@ describe('design system primitives', () => {
       'aria-pressed',
       'true',
     );
+  });
+
+  it('exposes switch state and toggles through native button activation', async () => {
+    const user = userEvent.setup();
+
+    function Example() {
+      const [checked, setChecked] = useState(true);
+
+      return (
+        <Switch
+          checked={checked}
+          description="Recibe avisos antes del vencimiento."
+          label="Alertas de facturacion"
+          onCheckedChange={setChecked}
+        />
+      );
+    }
+
+    render(<Example />);
+
+    const control = screen.getByRole('switch', { name: 'Alertas de facturacion' });
+    expect(control).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByText('Recibe avisos antes del vencimiento.')).toBeVisible();
+
+    await user.click(control);
+    expect(control).toHaveAttribute('aria-checked', 'false');
+
+    control.focus();
+    await user.keyboard('[Space]');
+    expect(control).toHaveAttribute('aria-checked', 'true');
   });
 });

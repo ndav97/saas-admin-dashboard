@@ -3,7 +3,6 @@ import { createBrowserRouter, Navigate } from 'react-router';
 import { AppLayout } from '@/shared/components/layouts/AppLayout';
 import { AuthLayout } from '@/shared/components/layouts/AuthLayout';
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
-import { SettingsPage } from '@/features/settings/pages/SettingsPage';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { NotFoundPage } from '@/shared/components/feedback/NotFoundPage';
 
@@ -32,6 +31,12 @@ async function loadReportsRoute() {
   return { Component: ReportsPage };
 }
 
+async function loadSettingsRoute() {
+  const { SettingsPage } = await import('@/features/settings/pages/SettingsPage');
+
+  return { Component: SettingsPage };
+}
+
 export const router = createBrowserRouter([
   {
     path: '/',
@@ -55,7 +60,7 @@ export const router = createBrowserRouter([
       { path: 'billing', lazy: loadBillingRoute },
       { path: 'billing/:invoiceId', lazy: loadBillingRoute },
       { path: 'reports', lazy: loadReportsRoute },
-      { path: 'settings', element: <SettingsPage /> },
+      { path: 'settings', lazy: loadSettingsRoute },
     ],
   },
   {

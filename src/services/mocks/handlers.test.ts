@@ -5,6 +5,7 @@ import type { Customer } from '@/entities/customer/types';
 import type { BillingSummary, InvoiceRecord } from '@/entities/invoice/types';
 import type { ReportsSummary } from '@/entities/report/types';
 import type { SubscriptionRecord, SubscriptionSummary } from '@/entities/subscription/types';
+import type { UserSettings } from '@/entities/user/types';
 import type { ApiErrorPayload, DashboardSummary, PaginatedResponse } from '@/services/api/types';
 import {
   mockDatabase,
@@ -26,6 +27,190 @@ afterEach(() => {
 afterAll(() => server.close());
 
 describe('mock API contracts', () => {
+  it('returns the settings fixture as isolated snapshots', async () => {
+    const response = await fetch(`${apiOrigin}/api/settings`);
+    const settings = (await response.json()) as UserSettings;
+
+    settings.profile.name = 'Changed locally';
+    settings.preferences.emailDigest = false;
+
+    const nextResponse = await fetch(`${apiOrigin}/api/settings`);
+    const nextSettings = (await nextResponse.json()) as UserSettings;
+
+    expect(response.status).toBe(200);
+    expect(nextSettings).toMatchObject({
+      profile: {
+        id: 'usr_001',
+        name: 'Natalia Silva',
+        email: 'natalia@nimbus.app',
+        jobTitle: 'Head of Operations',
+        role: 'admin',
+      },
+      preferences: { timezone: 'America/Lima', emailDigest: true },
+    });
+    expect(Number.isNaN(Date.parse(nextSettings.updatedAt))).toBe(false);
+  });
+
+  it('updates profile values while preserving its immutable fields', async () => {
+    const beforeResponse = await fetch(`${apiOrigin}/api/settings`);
+    const before = (await beforeResponse.json()) as UserSettings;
+    const response = await fetch(`${apiOrigin}/api/settings/profile`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: 'usr_other',
+        name: 'Nati Silva',
+        email: 'nati@nimbus.app',
+        jobTitle: 'COO',
+        role: 'viewer',
+      }),
+    });
+    const updated = (await response.json()) as UserSettings;
+
+    expect(response.status).toBe(200);
+    expect(updated.profile).toEqual({
+      id: 'usr_001',
+      name: 'Nati Silva',
+      email: 'nati@nimbus.app',
+      jobTitle: 'COO',
+      role: 'admin',
+    });
+    expect(updated.updatedAt).not.toBe(before.updatedAt);
+    expect(Number.isNaN(Date.parse(updated.updatedAt))).toBe(false);
+  });
+
+  it('replaces preferences and returns the complete updated settings snapshot', async () => {
+    const response = await fetch(`${apiOrigin}/api/settings/preferences`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        timezone: 'America/Bogota',
+        dateFormat: 'mm/dd/yyyy',
+        weekStart: 'sunday',
+        density: 'compact',
+        emailDigest: false,
+        billingAlerts: false,
+        productUpdates: true,
+      }),
+    });
+    const updated = (await response.json()) as UserSettings;
+
+    expect(response.status).toBe(200);
+    expect(updated).toMatchObject({
+      profile: { id: 'usr_001', role: 'admin' },
+      preferences: {
+        timezone: 'America/Bogota',
+        dateFormat: 'mm/dd/yyyy',
+        weekStart: 'sunday',
+        density: 'compact',
+        emailDigest: false,
+        billingAlerts: false,
+        productUpdates: true,
+      },
+    });
+    expect(Number.isNaN(Date.parse(updated.updatedAt))).toBe(false);
+  });
+
+  it.each([
+    {
+      resource: 'profile',
+      body: { name: 'N', email: 'invalid', jobTitle: '' },
+      expectedError: {
+        code: 'VALIDATION_ERROR',
+        message: 'Revisa los datos del perfil.',
+        details: {
+          name: ['Ingresa tu nombre.'],
+          email: ['Ingresa un email valido.'],
+          jobTitle: ['Ingresa tu cargo.'],
+        },
+      },
+    },
+    {
+      resource: 'preferences',
+      body: { timezone: 'UTC' },
+      expectedError: {
+        code: 'VALIDATION_ERROR',
+        message: 'Revisa las preferencias.',
+        details: {
+          timezone: ['Selecciona una zona horaria.'],
+          dateFormat: ['Selecciona un formato de fecha.'],
+          weekStart: ['Selecciona el inicio de semana.'],
+          density: ['Selecciona una densidad.'],
+          emailDigest: ['Invalid input: expected boolean, received undefined'],
+          billingAlerts: ['Invalid input: expected boolean, received undefined'],
+          productUpdates: ['Invalid input: expected boolean, received undefined'],
+        },
+      },
+    },
+  ])('returns exact validation details for an ordinary invalid $resource update', async ({
+    resource,
+    body,
+    expectedError,
+  }) => {
+    const response = await fetch(`${apiOrigin}/api/settings/${resource}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const error = (await response.json()) as ApiErrorPayload;
+
+    expect(response.status).toBe(422);
+    expect(error).toEqual(expectedError);
+  });
+
+  it('returns validation details for malformed profile JSON', async () => {
+    const response = await fetch(`${apiOrigin}/api/settings/profile`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"name":',
+    });
+    const error = (await response.json()) as ApiErrorPayload;
+
+    expect(response.status).toBe(422);
+    expect(error).toEqual({
+      code: 'VALIDATION_ERROR',
+      message: 'Revisa los datos del perfil.',
+      details: {},
+    });
+  });
+
+  it('returns validation details for an empty preferences body', async () => {
+    const response = await fetch(`${apiOrigin}/api/settings/preferences`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    const error = (await response.json()) as ApiErrorPayload;
+
+    expect(response.status).toBe(422);
+    expect(error).toEqual({
+      code: 'VALIDATION_ERROR',
+      message: 'Revisa las preferencias.',
+      details: {},
+    });
+  });
+
+  it('resets settings after an update', async () => {
+    await fetch(`${apiOrigin}/api/settings/profile`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Nati Silva', email: 'nati@nimbus.app', jobTitle: 'COO' }),
+    });
+
+    resetMockDatabase();
+
+    const response = await fetch(`${apiOrigin}/api/settings`);
+    const settings = (await response.json()) as UserSettings;
+
+    expect(settings.profile).toMatchObject({
+      id: 'usr_001',
+      name: 'Natalia Silva',
+      email: 'natalia@nimbus.app',
+      jobTitle: 'Head of Operations',
+      role: 'admin',
+    });
+    expect(response.status).toBe(200);
+  });
+
   it('returns a computed dashboard summary', async () => {
     const response = await fetch(`${apiOrigin}/api/dashboard`);
     const summary = (await response.json()) as DashboardSummary;
